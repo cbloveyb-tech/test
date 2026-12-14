@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#121110">
+    <title>御金算｜手機版黃金重量與金價計算機</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts: Noto Sans TC & Playfair Display -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                        serif: ['"Playfair Display"', 'serif'],
+                    },
+                    colors: {
+                        gold: {
+                            50: '#FBF9F5',
+                            100: '#F5EFE3',
+                            200: '#E8D8B9',
+                            300: '#D9BC8A',
+                            400: '#C89F5D',
+                            500: '#B5853B',
+                            600: '#966A2B',
+                            700: '#785222',
+                            800: '#5E401C',
+                            900: '#4A3217',
+                        },
+                        obsidian: {
+                            800: '#1C1B19',
+                            900: '#121110',
+                            950: '#0A0908',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* iOS 與 Android 手機瀏覽器相容性與觸控優化 */
+        html {
+            -webkit-text-size-adjust: 100%;
+            scroll-behavior: smooth;
+        }
+        body {
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+            padding-left: env(safe-area-inset-left);
+            padding-right: env(safe-area-inset-right);
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+        /* 強制所有輸入框與下拉選單字體至少 16px，徹底防止 iOS Safari 點擊自動放大畫面 */
+        input, select, textarea {
+            font-size: 16px !important;
+        }
+        /* 隱藏原生數字輸入框上下微調箭頭，讓手機排版更乾淨 */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="bg-stone-100 text-stone-800 antialiased min-h-screen flex flex-col selection:bg-gold-300 selection:text-obsidian-950">
+
+    <!-- 頂部精簡品牌導覽列 (適合單手操作) -->
+    <header class="bg-obsidian-900 text-gold-100 border-b border-gold-500/30 sticky top-0 z-30 shadow-md">
+        <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-gold-300 via-gold-500 to-gold-700 flex items-center justify-center shadow-inner text-obsidian-950 shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M4.5 15.75l2.25-6.75h10.5l2.25 6.75H4.5zm1.89-8.25L7.5 4.5h9l1.11 3H6.39zM3 17.25h18v1.5H3v-1.5z"/>
+                    </svg>
+                </div>
+                <div class="truncate">
+                    <h1 class="text-base font-bold tracking-wide text-gold-200 flex items-center gap-1.5">
+                        御金算 <span class="text-[11px] font-normal px-2 py-0.5 rounded-full bg-gold-500/20 text-gold-300 border border-gold-500/30">行動版</span>
+                    </h1>
+                    <p class="text-[11px] text-stone-400 truncate">台灣銀樓兩錢分厘・即時金價試算</p>
+                </div>
+            </div>
+            <button id="btnResetAll" type="button" class="min-h-[40px] px-3 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-gold-200 text-xs font-medium border border-stone-700 transition flex items-center gap-1.5 shrink-0 active:scale-95">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                全部重設
+            </button>
+        </div>
+    </header>
+
+    <!-- 全域提示訊息 Toast (懸浮於手機底部安全區域上方) -->
+    <div id="toastContainer" class="fixed bottom-6 left-4 right-4 z-50 flex flex-col items-center gap-2 pointer-events-none"></div>
+
+    <!-- 主要單欄垂直流暢動線容器 (Mobile-First max-w-lg 置中適配) -->
+    <main class="flex-1 max-w-lg w-full mx-auto px-4 py-5 space-y-5">
+
+        <!-- 步驟 1：黃金重量換算器（台制複合輸入） -->
+        <section class="bg-white rounded-2xl shadow-sm border border-stone-200/90 overflow-hidden">
+            <div class="bg-gradient-to-r from-obsidian-900 to-obsidian-800 px-4 py-3.5 border-b border-gold-500/20 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="w-5 h-5 rounded-full bg-gold-500 text-obsidian-950 text-xs font-bold flex items-center justify-center shrink-0">1</span>
+                    <h2 class="text-base font-bold text-gold-100">黃金重量換算器</h2>
+                </div>
+                <button id="btnClearWeight" type="button" class="min-h-[36px] px-3 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-xs text-gold-200 font-medium transition active:scale-95">
+                    重設重量
+                </button>
+            </div>
+
+            <div class="p-4 space-y-4">
+                <!-- 台制複合輸入 2x2 網格（大熱區 >= 48px，方便單手拇指操作） -->
+                <div class="bg-gold-50/70 rounded-xl p-3.5 border border-gold-200/80 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-gold-900">台制複合輸入（兩・錢・分・厘）</span>
+                        <span class="text-[11px] text-gold-700">1兩=10錢=100分</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <!-- 兩 -->
+                        <div class="relative">
+                            <input type="number" id="compTael" inputmode="decimal" min="0" step="any" placeholder="0" aria-label="台兩"
+                                class="w-full h-12 pl-3.5 pr-9 bg-white border border-gold-300 rounded-xl text-right font-bold text-stone-900 focus:outline-none focus:ring-2 focus:ring-gold-500 transition">
+                            <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-gold-700 pointer-events-none">兩</span>
+                        </div>
+                        <!-- 錢 -->
+                        <div class="relative">
+                            <input type="number" id="compMace" inputmode="decimal" min="0" step="any" placeholder="0" aria-label="台錢"
+                                class="w-full h-12 pl-3.5 pr-9 bg-white border border-gold-300 rounded-xl text-right font-bold text-stone-900 focus:outline-none focus:ring-2 focus:ring-gold-500 transition">
+                            <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-gold-700 pointer-events-none">錢</span>
+                        </div>
+                        <!-- 分 -->
+                        <div class="relative">
+                            <input type="number" id="compCandareen" inputmode="decimal" min="0" step="any" placeholder="0" aria-label="台分"
+                                class="w-full h-12 pl-3.5 pr-9 bg-white border border-gold-300 rounded-xl text-right font-bold text-stone-900 focus:outline-none focus:ring-2 focus:ring-gold-500 transition">
+                            <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-gold-700 pointer-events-none">分</span>
+                        </div>
+                        <!-- 厘 -->
+                        <div class="relative">
+                            <input type="number" id="compCash" inputmode="decimal" min="0" step="any" placeholder="0" aria-label="台厘"
+                                class="w-full h-12 pl-3.5 pr-9 bg-white border border-gold-300 rounded-xl text-right font-bold text-stone-900 focus:outline-none focus:ring-2 focus:ring-gold-500 transition">
+                            <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-gold-700 pointer-events-none">厘</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 即時唯讀換算結果卡片 (2x2 網格) -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <!-- 總台錢 -->
+                    <div class="p-3 rounded-xl border-2 border-gold-400/80 bg-gold-50/50">
+                        <div class="text-[11px] font-bold text-gold-800 mb-0.5">總台錢 (銀樓常用)</div>
+                        <div class="flex items-baseline justify-between gap-1">
+                            <span id="displayMace" class="text-lg font-bold text-stone-900 font-mono truncate">0</span>
+                            <span class="text-xs font-bold text-gold-700 shrink-0">錢</span>
+                        </div>
+                    </div>
+                    <!-- 總台兩 -->
+                    <div class="p-3 rounded-xl border border-stone-200 bg-stone-50">
+                        <div class="text-[11px] font-semibold text-stone-500 mb-0.5">總台兩 (Tael)</div>
+                        <div class="flex items-baseline justify-between gap-1">
+                            <span id="displayTael" class="text-lg font-bold text-stone-900 font-mono truncate">0</span>
+                            <span class="text-xs font-medium text-stone-500 shrink-0">兩</span>
+                        </div>
+                    </div>
+                    <!-- 公克 -->
+                    <div class="p-3 rounded-xl border border-stone-200 bg-stone-50">
+                        <div class="text-[11px] font-semibold text-stone-500 mb-0.5">公克 (1錢=3.75g)</div>
+                        <div class="flex items-baseline justify-between gap-1">
+                            <span id="displayGram" class="text-lg font-bold text-stone-900 font-mono truncate">0</span>
+                            <span class="text-xs font-medium text-stone-500 shrink-0">g</span>
+                        </div>
+                    </div>
+                    <!-- 金衡盎司 -->
+                    <div class="p-3 rounded-xl border border-stone-200 bg-stone-50">
+                        <div class="text-[11px] font-semibold text-stone-500 mb-0.5">金衡盎司 (oz)</div>
+                        <div class="flex items-baseline justify-between gap-1">
+                            <span id="displayOunce" class="text-lg font-bold text-stone-900 font-mono truncate">0</span>
+                            <span class="text-xs font-medium text-stone-500 shrink-0">oz</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 全寬大按鈕：一鍵帶入下方金價試算 -->
+                <button id="btnSyncToPrice" type="button" class="w-full min-h-[48px] py-3 px-4 rounded-xl bg-gold-100 hover:bg-gold-200 active:bg-gold-300 text-gold-950 font-bold text-sm border border-gold-300 shadow-xs transition flex items-center justify-center gap-2 active:scale-[0.98]">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-gold-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+                    </svg>
+                    一鍵帶入下方金價試算
+                </button>
+            </div>
+        </section>
+
+        <!-- 步驟 2：黃金價格與工錢計算器 -->
+        <section class="bg-white rounded-2xl shadow-sm border border-stone-200/90 overflow-hidden">
+            <div class="bg-gradient-to-r from-obsidian-900 to-obsidian-800 px-4 py-3.5 border-b border-gold-500/20 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="w-5 h-5 rounded-full bg-amber-400 text-obsidian-950 text-xs font-bold flex items-center justify-center shrink-0">2</span>
+                    <h2 class="text-base font-bold text-gold-100">黃金價格與工錢計算器</h2>
+                </div>
+                <button id="btnClearPrice" type="button" class="min-h-[36px] px-3 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-xs text-gold-200 font-medium transition active:scale-95">
+                    重設試算
+                </button>
+            </div>
+
+            <div class="p-4 space-y-4">
+                <!-- 手機觸控友善 Segmented Control 公式切換鈕 -->
+                <div class="bg-stone-100 p-1 rounded-xl border border-stone-200">
+                    <div class="grid grid-cols-2 gap-1" role="group" aria-label="工錢計算公式切換">
+                        <button type="button" id="modePerUnit" class="min-h-[48px] py-2 px-2 rounded-lg text-xs font-bold transition shadow-sm bg-obsidian-900 text-gold-200 flex flex-col items-center justify-center active:scale-[0.98]">
+                            <span>每單位重量工錢</span>
+                            <span class="text-[10px] font-normal text-gold-300/80 mt-0.5">重量 × (金價 + 工錢)</span>
+                        </button>
+                        <button type="button" id="modeFlatFee" class="min-h-[48px] py-2 px-2 rounded-lg text-xs font-semibold transition text-stone-600 hover:text-stone-900 flex flex-col items-center justify-center active:scale-[0.98]">
+                            <span>整件固定工錢</span>
+                            <span class="text-[10px] font-normal text-stone-500 mt-0.5">(重量 × 金價) + 工錢</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 單欄垂直輸入區 (防止橫向擠壓，高度 >= 48px) -->
+                <div class="space-y-3.5">
+                    <!-- 1. 黃金重量 + 單位 -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="calcWeight" class="text-sm font-bold text-stone-800">黃金重量</label>
+                            <button type="button" id="btnPullWeight" class="text-xs font-semibold text-gold-700 hover:text-gold-900 underline underline-offset-2 py-0.5">
+                                帶入上方重量
+                            </button>
+                        </div>
+                        <div class="flex h-12 rounded-xl border border-stone-300 overflow-hidden focus-within:ring-2 focus-within:ring-gold-500 focus-within:border-gold-500 bg-white">
+                            <input type="number" id="calcWeight" inputmode="decimal" min="0" step="any" value="1.5" placeholder="請輸入重量"
+                                class="w-full px-3.5 font-bold text-stone-900 focus:outline-none">
+                            <select id="calcUnit" aria-label="重量單位" class="bg-stone-50 border-l border-stone-300 px-3 font-bold text-gold-800 focus:outline-none cursor-pointer shrink-0">
+                                <option value="mace" selected>台錢</option>
+                                <option value="tael">台兩</option>
+                                <option value="gram">公克 (g)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- 2. 今日黃金牌價 -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="calcGoldPrice" class="text-sm font-bold text-stone-800">今日黃金牌價（元）</label>
+                            <span id="priceUnitHint" class="text-[11px] font-semibold text-gold-800 bg-gold-100 px-2 py-0.5 rounded-md">新台幣 / 錢</span>
+                        </div>
+                        <div class="relative flex items-center h-12 rounded-xl border border-stone-300 bg-white focus-within:ring-2 focus-within:ring-gold-500 focus-within:border-gold-500">
+                            <span class="pl-3.5 text-sm font-bold text-stone-400">NT$</span>
+                            <input type="number" id="calcGoldPrice" inputmode="decimal" min="0" step="any" value="10500" placeholder="例如：10500"
+                                class="w-full px-2.5 font-bold text-stone-900 focus:outline-none">
+                            <span id="priceUnitSuffix" class="pr-3.5 text-sm font-semibold text-stone-500 whitespace-nowrap">元 / 錢</span>
+                        </div>
+                    </div>
+
+                    <!-- 3. 工錢 -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="calcCraftFee" class="text-sm font-bold text-stone-800">工錢（元）</label>
+                            <span id="craftUnitHint" class="text-[11px] font-medium text-stone-500">每 1 錢加收工錢</span>
+                        </div>
+                        <div class="relative flex items-center h-12 rounded-xl border border-stone-300 bg-white focus-within:ring-2 focus-within:ring-gold-500 focus-within:border-gold-500">
+                            <span class="pl-3.5 text-sm font-bold text-stone-400">NT$</span>
+                            <input type="number" id="calcCraftFee" inputmode="decimal" min="0" step="any" value="600" placeholder="例如：600"
+                                class="w-full px-2.5 font-bold text-stone-900 focus:outline-none">
+                            <span id="craftUnitSuffix" class="pr-3.5 text-sm font-semibold text-stone-500 whitespace-nowrap">元 / 錢</span>
+                        </div>
+                    </div>
+
+                    <!-- 4. 選填：金飾品名/備註（方便加入估價清單辨識） -->
+                    <div>
+                        <label for="calcItemNote" class="block text-xs font-semibold text-stone-500 mb-1">飾品名稱 / 備註（選填，加入清單時顯示）</label>
+                        <input type="text" id="calcItemNote" maxlength="24" placeholder="例如：黃金戒指、麻花手鍊、彌月金鎖..."
+                            class="w-full h-11 px-3.5 rounded-xl border border-stone-300 bg-stone-50/50 focus:bg-white text-stone-800 focus:outline-none focus:ring-2 focus:ring-gold-500 transition">
+                    </div>
+                </div>
+
+                <!-- 醒目試算結果卡片 -->
+                <div class="rounded-2xl bg-gradient-to-br from-obsidian-900 via-obsidian-800 to-stone-900 text-white p-4 shadow-lg border border-gold-500/40 space-y-3.5">
+                    <div class="border-b border-white/10 pb-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold tracking-wider text-gold-300">預估總金價 (TWD)</span>
+                            <span id="formulaTag" class="text-[10px] text-stone-400 bg-white/5 px-2 py-0.5 rounded">重量 × (牌價 + 工錢)</span>
+                        </div>
+                        <div class="mt-1 flex items-baseline justify-end gap-1.5">
+                            <span class="text-base text-gold-400 font-bold">NT$</span>
+                            <span id="resultTotal" class="text-3xl font-bold tracking-tight text-gold-200 font-serif break-all">16,650</span>
+                        </div>
+                    </div>
+
+                    <!-- 費用細項與算式 -->
+                    <div class="space-y-1.5 text-xs">
+                        <div class="flex justify-between text-stone-300">
+                            <span>純金價值（重量 × 牌價）</span>
+                            <span id="resultPureGold" class="font-bold text-white">NT$ 15,750</span>
+                        </div>
+                        <div class="flex justify-between text-stone-300">
+                            <span>工錢總額</span>
+                            <span id="resultTotalCraft" class="font-bold text-white">NT$ 900</span>
+                        </div>
+                        <div id="formulaBreakdown" class="mt-2 text-[11px] text-gold-300/95 bg-black/30 rounded-xl p-2.5 font-mono leading-relaxed break-all">
+                            算式：1.5 錢 × (10,500 + 600) = 16,650 元
+                        </div>
+                    </div>
+
+                    <!-- 手機全寬雙按鈕列：加入估價清單 & 複製明細 -->
+                    <div class="grid grid-cols-1 gap-2.5 pt-1">
+                        <button type="button" id="btnAddToList" class="w-full min-h-[48px] py-3 px-4 rounded-xl bg-gradient-to-r from-gold-400 to-gold-500 hover:from-gold-300 hover:to-gold-400 text-obsidian-950 font-bold text-sm shadow transition flex items-center justify-center gap-2 active:scale-[0.98]">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
+                            </svg>
+                            加入估價清單
+                        </button>
+                        <button type="button" id="btnCopyDetail" class="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 text-gold-100 font-semibold text-sm border border-white/15 transition flex items-center justify-center gap-2 active:scale-[0.98]">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                            </svg>
+                            複製此筆試算明細
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 步驟 3：金飾估價清單（手機卡片式呈現） -->
+        <section class="bg-white rounded-2xl shadow-sm border border-stone-200/90 overflow-hidden">
+            <div class="px-4 py-3.5 bg-stone-50 border-b border-stone-200 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span class="w-5 h-5 rounded-full bg-stone-800 text-gold-200 text-xs font-bold flex items-center justify-center shrink-0">3</span>
+                    <h3 class="font-bold text-stone-800 text-base">金飾估價清單</h3>
+                    <span id="listCountBadge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-gold-100 text-gold-800">0 件</span>
+                </div>
+                <button type="button" id="btnClearList" class="min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 transition hidden active:scale-95">
+                    清空清單
+                </button>
+            </div>
+
+            <div class="p-4">
+                <!-- 空狀態提示 -->
+                <div id="emptyListState" class="py-8 px-2 text-center text-stone-400 space-y-1.5">
+                    <p class="text-sm font-semibold text-stone-600">尚未加入任何估價項目</p>
+                    <p class="text-xs leading-relaxed">在上方計算完成後，點擊「加入估價清單」即可在手機上輕鬆比對多件金飾並加總預算。</p>
+                </div>
+
+                <!-- 手機卡片式清單容器 (Card List) -->
+                <div id="listItemsContainer" class="space-y-3 hidden"></div>
+
+                <!-- 清單總計與一鍵複製整份清單 -->
+                <div id="listSummaryFooter" class="mt-4 pt-4 border-t-2 border-dashed border-stone-200 space-y-3 hidden">
+                    <div class="bg-gold-50/80 rounded-xl p-3.5 border border-gold-200 flex flex-col gap-1.5">
+                        <div class="flex items-center justify-between text-xs text-stone-600">
+                            <span>清單總重量</span>
+                            <span class="font-bold text-stone-900"><span id="listTotalMace">0.00</span> 錢（<span id="listTotalGrams">0.00</span> 公克）</span>
+                        </div>
+                        <div class="flex items-baseline justify-between pt-1 border-t border-gold-200/70">
+                            <span class="text-sm font-bold text-gold-900">清單累計總金額</span>
+                            <span class="text-xl font-bold text-gold-700 font-serif">NT$ <span id="listGrandTotal">0</span></span>
+                        </div>
+                    </div>
+
+                    <button type="button" id="btnCopyAllList" class="w-full min-h-[48px] py-3 px-4 rounded-xl bg-obsidian-900 hover:bg-obsidian-800 text-gold-200 font-bold text-sm shadow-sm transition flex items-center justify-center gap-2 active:scale-[0.98]">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-gold-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                        </svg>
+                        複製整份估價清單明細
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 頁尾說明 -->
+    <footer class="bg-obsidian-950 text-stone-500 text-[11px] leading-relaxed py-5 px-4 text-center border-t border-stone-800 mt-4">
+        <div class="max-w-lg mx-auto">
+            <p>採用台灣標準台制衡器（1 台兩 = 37.5 公克）與國際金衡盎司（1 oz = 31.1035 公克）。試算金額僅供參考，實際交易請以各銀樓現場牌價為準。</p>
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * 台灣銀樓黃金重量換算與金價計算機（手機優先最佳化版）
+         */
+        (function () {
+            // === 1. 常數定義 ===
+            const GRAMS_PER_TAEL = 37.5;          // 1 台兩 = 37.5 公克
+            const GRAMS_PER_MACE = 3.75;          // 1 台錢 = 3.75 公克
+            const GRAMS_PER_CANDAREEN = 0.375;    // 1 台分 = 0.375 公克
+            const GRAMS_PER_CASH = 0.0375;        // 1 台厘 = 0.0375 公克
+            const GRAMS_PER_TROY_OZ = 31.1034768; // 1 金衡盎司 = 31.1034768 公克
+
+            // === 2. 狀態管理 ===
+            let currentGrams = 0;           // 模組一目前的基準公克數
+            let craftMode = 'perUnit';      // 'perUnit': 重量 * (金價 + 工錢) | 'flat': (重量 * 金價) + 工錢
+            let estimateList = [];          // 估價清單陣列
+
+            // === 3. DOM 元素快取 ===
+            const compTael = document.getElementById('compTael');
+            const compMace = document.getElementById('compMace');
+            const compCandareen = document.getElementById('compCandareen');
+            const compCash = document.getElementById('compCash');
+
+            const displayMace = document.getElementById('displayMace');
+            const displayTael = document.getElementById('displayTael');
+            const displayGram = document.getElementById('displayGram');
+            const displayOunce = document.getElementById('displayOunce');
+
+            const modePerUnit = document.getElementById('modePerUnit');
+            const modeFlatFee = document.getElementById('modeFlatFee');
+            const calcWeight = document.getElementById('calcWeight');
+            const calcUnit = document.getElementById('calcUnit');
+            const calcGoldPrice = document.getElementById('calcGoldPrice');
+            const calcCraftFee = document.getElementById('calcCraftFee');
+            const calcItemNote = document.getElementById('calcItemNote');
+
+            const priceUnitHint = document.getElementById('priceUnitHint');
+            const priceUnitSuffix = document.getElementById('priceUnitSuffix');
+            const craftUnitHint = document.getElementById('craftUnitHint');
+            const craftUnitSuffix = document.getElementById('craftUnitSuffix');
+            const formulaTag = document.getElementById('formulaTag');
+            const resultTotal = document.getElementById('resultTotal');
+            const resultPureGold = document.getElementById('resultPureGold');
+            const resultTotalCraft = document.getElementById('resultTotalCraft');
+            const formulaBreakdown = document.getElementById('formulaBreakdown');
+
+            const listCountBadge = document.getElementById('listCountBadge');
+            const btnClearList = document.getElementById('btnClearList');
+            const emptyListState = document.getElementById('emptyListState');
+            const listItemsContainer = document.getElementById('listItemsContainer');
+            const listSummaryFooter = document.getElementById('listSummaryFooter');
+            const listTotalGrams = document.getElementById('listTotalGrams');
+            const listTotalMace = document.getElementById('listTotalMace');
+            const listGrandTotal = document.getElementById('listGrandTotal');
+
+            // === 4. 工具函式 ===
+            function showToast(message, type = 'gold') {
+                const container = document.getElementById('toastContainer');
+                const toast = document.createElement('div');
+                const bgClass = type === 'gold'
+                    ? 'bg-obsidian-900/95 text-gold-200 border-gold-500/60'
+                    : 'bg-stone-800/95 text-white border-stone-600';
+
+                toast.className = `pointer-events-auto max-w-sm w-full px-4 py-3 rounded-2xl border shadow-xl backdrop-blur-sm text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition-all duration-300 transform translate-y-3 opacity-0 ${bgClass}`;
+                toast.innerHTML = `
+                    <span class="w-2 h-2 rounded-full bg-gold-400 shrink-0"></span>
+                    <span>${message}</span>
+                `;
+                container.appendChild(toast);
+
+                requestAnimationFrame(() => {
+                    toast.classList.remove('translate-y-3', 'opacity-0');
+                });
+
+                setTimeout(() => {
+                    toast.classList.add('opacity-0', 'translate-y-3');
+                    setTimeout(() => toast.remove(), 300);
+                }, 2400);
+            }
+
+            function formatDecimal(num, maxDecimals = 4) {
+                if (!num || isNaN(num) || num <= 0) return '0';
+                return Number(num.toFixed(maxDecimals)).toString();
+            }
+
+            function formatCurrency(num) {
+                if (isNaN(num)) return '0';
+                return Math.round(num).toLocaleString('zh-TW');
+            }
+
+            function copyToClipboard(text, successMsg) {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                try {
+                    document.execCommand('copy');
+                    showToast(successMsg);
+                } catch (err) {
+                    showToast('複製失敗，請手動選取文字複製', 'info');
+                }
+                document.body.removeChild(textarea);
+            }
+
+            function escapeHtml(str) {
+                return str.replace(/[&<>"']/g, function (m) {
+                    return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m];
+                });
+            }
+
+            // === 5. 模組一：台制複合重量換算邏輯 ===
+            function updateAllWeightFields(grams, source) {
+                currentGrams = Math.max(0, grams);
+
+                if (currentGrams === 0) {
+                    if (source !== 'compound') {
+                        compTael.value = '';
+                        compMace.value = '';
+                        compCandareen.value = '';
+                        compCash.value = '';
+                    }
+                    displayMace.textContent = '0';
+                    displayTael.textContent = '0';
+                    displayGram.textContent = '0';
+                    displayOunce.textContent = '0';
+                    return;
+                }
+
+                displayMace.textContent = formatDecimal(currentGrams / GRAMS_PER_MACE, 4);
+                displayTael.textContent = formatDecimal(currentGrams / GRAMS_PER_TAEL, 5);
+                displayGram.textContent = formatDecimal(currentGrams, 4);
+                displayOunce.textContent = formatDecimal(currentGrams / GRAMS_PER_TROY_OZ, 5);
+
+                if (source !== 'compound') {
+                    const totalCash = Math.round((currentGrams / GRAMS_PER_CASH) * 100) / 100;
+                    const tael = Math.floor(totalCash / 1000);
+                    const remAfterTael = totalCash - tael * 1000;
+                    const mace = Math.floor(remAfterTael / 100);
+                    const remAfterMace = remAfterTael - mace * 100;
+                    const candareen = Math.floor(remAfterMace / 10);
+                    const cash = Number((remAfterMace - candareen * 10).toFixed(2));
+
+                    compTael.value = tael > 0 ? tael : '';
+                    compMace.value = mace > 0 ? mace : '';
+                    compCandareen.value = candareen > 0 ? candareen : '';
+                    compCash.value = cash > 0 ? cash : '';
+                }
+            }
+
+            function handleCompoundInput() {
+                const t = parseFloat(compTael.value) || 0;
+                const m = parseFloat(compMace.value) || 0;
+                const c = parseFloat(compCandareen.value) || 0;
+                const ca = parseFloat(compCash.value) || 0;
+
+                const totalGrams = (t * GRAMS_PER_TAEL) +
+                                   (m * GRAMS_PER_MACE) +
+                                   (c * GRAMS_PER_CANDAREEN) +
+                                   (ca * GRAMS_PER_CASH);
+                updateAllWeightFields(totalGrams, 'compound');
+            }
+
+            [compTael, compMace, compCandareen, compCash].forEach(el => {
+                el.addEventListener('input', handleCompoundInput);
+            });
+
+            document.getElementById('btnClearWeight').addEventListener('click', () => {
+                updateAllWeightFields(0, 'clear');
+                showToast('已重設重量換算欄位');
+            });
+
+            // === 6. 模組二：金價計算器邏輯 ===
+            const unitLabels = {
+                mace: { name: '錢', grams: GRAMS_PER_MACE },
+                tael: { name: '兩', grams: GRAMS_PER_TAEL },
+                gram: { name: '公克', grams: 1 }
+            };
+
+            function updatePriceUnitLabels() {
+                const u = unitLabels[calcUnit.value];
+                priceUnitHint.textContent = `新台幣 / ${u.name}`;
+                priceUnitSuffix.textContent = `元 / ${u.name}`;
+
+                if (craftMode === 'perUnit') {
+                    craftUnitHint.textContent = `每 1 ${u.name}加收工錢`;
+                    craftUnitSuffix.textContent = `元 / ${u.name}`;
+                    formulaTag.textContent = '重量 × (牌價 + 工錢)';
+                } else {
+                    craftUnitHint.textContent = '整件固定工錢（不分重量）';
+                    craftUnitSuffix.textContent = '元 / 件';
+                    formulaTag.textContent = '(重量 × 牌價) + 工錢';
+                }
+            }
+
+            function calculateGoldPrice() {
+                const weight = Math.max(0, parseFloat(calcWeight.value) || 0);
+                const goldPrice = Math.max(0, parseFloat(calcGoldPrice.value) || 0);
+                const craftFee = Math.max(0, parseFloat(calcCraftFee.value) || 0);
+                const uName = unitLabels[calcUnit.value].name;
+                const note = calcItemNote.value.trim();
+
+                const pureGoldValue = weight * goldPrice;
+                let totalCraftValue = 0;
+                let totalPrice = 0;
+                let breakdownText = '';
+
+                if (craftMode === 'perUnit') {
+                    totalCraftValue = weight * craftFee;
+                    totalPrice = weight * (goldPrice + craftFee);
+                    breakdownText = `算式：${weight} ${uName} × (${goldPrice.toLocaleString()} + ${craftFee.toLocaleString()}) = ${formatCurrency(totalPrice)} 元`;
+                } else {
+                    totalCraftValue = craftFee;
+                    totalPrice = pureGoldValue + craftFee;
+                    breakdownText = `算式：(${weight} ${uName} × ${goldPrice.toLocaleString()}) + ${craftFee.toLocaleString()} = ${formatCurrency(totalPrice)} 元`;
+                }
+
+                resultTotal.textContent = formatCurrency(totalPrice);
+                resultPureGold.textContent = `NT$ ${formatCurrency(pureGoldValue)}`;
+                resultTotalCraft.textContent = `NT$ ${formatCurrency(totalCraftValue)}`;
+                formulaBreakdown.textContent = breakdownText;
+
+                return {
+                    note,
+                    weight,
+                    unitKey: calcUnit.value,
+                    unitName: uName,
+                    goldPrice,
+                    craftFee,
+                    craftMode,
+                    pureGoldValue,
+                    totalCraftValue,
+                    totalPrice,
+                    breakdownText
+                };
+            }
+
+            function setCraftMode(mode) {
+                craftMode = mode;
+                if (mode === 'perUnit') {
+                    modePerUnit.className = 'min-h-[48px] py-2 px-2 rounded-lg text-xs font-bold transition shadow-sm bg-obsidian-900 text-gold-200 flex flex-col items-center justify-center active:scale-[0.98]';
+                    modePerUnit.querySelector('span:last-child').className = 'text-[10px] font-normal text-gold-300/80 mt-0.5';
+                    modeFlatFee.className = 'min-h-[48px] py-2 px-2 rounded-lg text-xs font-semibold transition text-stone-600 hover:text-stone-900 flex flex-col items-center justify-center active:scale-[0.98]';
+                    modeFlatFee.querySelector('span:last-child').className = 'text-[10px] font-normal text-stone-500 mt-0.5';
+                } else {
+                    modeFlatFee.className = 'min-h-[48px] py-2 px-2 rounded-lg text-xs font-bold transition shadow-sm bg-obsidian-900 text-gold-200 flex flex-col items-center justify-center active:scale-[0.98]';
+                    modeFlatFee.querySelector('span:last-child').className = 'text-[10px] font-normal text-gold-300/80 mt-0.5';
+                    modePerUnit.className = 'min-h-[48px] py-2 px-2 rounded-lg text-xs font-semibold transition text-stone-600 hover:text-stone-900 flex flex-col items-center justify-center active:scale-[0.98]';
+                    modePerUnit.querySelector('span:last-child').className = 'text-[10px] font-normal text-stone-500 mt-0.5';
+                }
+                updatePriceUnitLabels();
+                calculateGoldPrice();
+            }
+
+            modePerUnit.addEventListener('click', () => setCraftMode('perUnit'));
+            modeFlatFee.addEventListener('click', () => setCraftMode('flat'));
+
+            [calcWeight, calcGoldPrice, calcCraftFee].forEach(el => {
+                el.addEventListener('input', calculateGoldPrice);
+            });
+
+            let previousUnit = calcUnit.value;
+            calcUnit.addEventListener('change', () => {
+                const newUnit = calcUnit.value;
+                const oldGrams = unitLabels[previousUnit].grams;
+                const newGrams = unitLabels[newUnit].grams;
+
+                const currentPrice = parseFloat(calcGoldPrice.value);
+                if (!isNaN(currentPrice) && currentPrice > 0) {
+                    const pricePerGram = currentPrice / oldGrams;
+                    calcGoldPrice.value = Math.round(pricePerGram * newGrams);
+                }
+
+                if (currentGrams > 0) {
+                    calcWeight.value = formatDecimal(currentGrams / newGrams, 4);
+                }
+
+                previousUnit = newUnit;
+                updatePriceUnitLabels();
+                calculateGoldPrice();
+            });
+
+            function syncWeightToCalculator() {
+                if (currentGrams <= 0) {
+                    showToast('請先在「黃金重量換算器」輸入重量！', 'info');
+                    compMace.focus();
+                    return;
+                }
+                const targetGramsPerUnit = unitLabels[calcUnit.value].grams;
+                calcWeight.value = formatDecimal(currentGrams / targetGramsPerUnit, 4);
+                calculateGoldPrice();
+                calcWeight.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                showToast(`已帶入重量：${calcWeight.value} ${unitLabels[calcUnit.value].name}`);
+            }
+
+            document.getElementById('btnSyncToPrice').addEventListener('click', syncWeightToCalculator);
+            document.getElementById('btnPullWeight').addEventListener('click', syncWeightToCalculator);
+
+            document.getElementById('btnClearPrice').addEventListener('click', () => {
+                calcWeight.value = '';
+                calcCraftFee.value = '0';
+                calcItemNote.value = '';
+                calculateGoldPrice();
+                showToast('已清除重量與工錢欄位');
+            });
+
+            document.getElementById('btnResetAll').addEventListener('click', () => {
+                updateAllWeightFields(0, 'clear');
+                setCraftMode('perUnit');
+                calcUnit.value = 'mace';
+                previousUnit = 'mace';
+                calcWeight.value = '1.5';
+                calcGoldPrice.value = '10500';
+                calcCraftFee.value = '600';
+                calcItemNote.value = '';
+                updatePriceUnitLabels();
+                calculateGoldPrice();
+                showToast('已重設所有計算器為預設狀態');
+            });
+
+            // === 7. 複製單筆明細與手機卡片式估價清單 ===
+            document.getElementById('btnCopyDetail').addEventListener('click', () => {
+                const data = calculateGoldPrice();
+                const titleLine = data.note ? `【黃金試算｜${data.note}】` : '【黃金價格試算明細】';
+                const text = [
+                    titleLine,
+                    `• 黃金重量：${data.weight} ${data.unitName}`,
+                    `• 黃金牌價：NT$ ${data.goldPrice.toLocaleString()} / ${data.unitName}`,
+                    `• 工錢設定：NT$ ${data.craftFee.toLocaleString()} (${data.craftMode === 'perUnit' ? '每' + data.unitName + '計價' : '整件固定'})`,
+                    `• 純金價值：NT$ ${formatCurrency(data.pureGoldValue)}`,
+                    `• 工錢總額：NT$ ${formatCurrency(data.totalCraftValue)}`,
+                    `• 預估總金價：NT$ ${formatCurrency(data.totalPrice)}`,
+                    `(${data.breakdownText})`
+                ].join('\n');
+
+                copyToClipboard(text, '已複製此筆試算明細！');
+            });
+
+            function renderEstimateList() {
+                listCountBadge.textContent = `${estimateList.length} 件`;
+
+                if (estimateList.length === 0) {
+                    emptyListState.classList.remove('hidden');
+                    listItemsContainer.classList.add('hidden');
+                    listSummaryFooter.classList.add('hidden');
+                    btnClearList.classList.add('hidden');
+                    return;
+                }
+
+                emptyListState.classList.add('hidden');
+                listItemsContainer.classList.remove('hidden');
+                listSummaryFooter.classList.remove('hidden');
+                btnClearList.classList.remove('hidden');
+
+                let totalGramsSum = 0;
+                let totalAmountSum = 0;
+
+                // 手機卡片式列表 (Card List)，無任何橫向捲動
+                listItemsContainer.innerHTML = estimateList.map((item, idx) => {
+                    const itemGrams = item.weight * unitLabels[item.unitKey].grams;
+                    totalGramsSum += itemGrams;
+                    totalAmountSum += item.totalPrice;
+                    const displayTitle = item.note ? escapeHtml(item.note) : `金飾項目 #${idx + 1}`;
+
+                    return `
+                        <div class="p-3.5 rounded-2xl bg-stone-50 border border-stone-200 space-y-2.5 shadow-2xs">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-obsidian-900 text-gold-200 shrink-0">#${idx + 1}</span>
+                                        <h4 class="font-bold text-stone-900 text-sm truncate">${displayTitle}</h4>
+                                    </div>
+                                    <p class="text-xs font-semibold text-gold-800 mt-1">
+                                        重量：${item.weight} ${item.unitName}
+                                        <span class="text-stone-400 font-normal">｜牌價 ${item.goldPrice.toLocaleString()}｜工錢 ${item.craftFee.toLocaleString()}</span>
+                                    </p>
+                                </div>
+                                <button type="button" data-index="${idx}" class="btn-remove-item min-w-[40px] min-h-[40px] -mt-1 -mr-1 flex items-center justify-center text-stone-400 hover:text-red-600 rounded-xl hover:bg-red-50 transition shrink-0 active:scale-90" aria-label="刪除此項目">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="pt-2 border-t border-stone-200/80 flex items-center justify-between gap-2">
+                                <span class="text-[11px] text-stone-500 font-mono truncate">${item.breakdownText.replace('算式：', '')}</span>
+                                <span class="text-base font-bold text-gold-700 shrink-0">NT$ ${formatCurrency(item.totalPrice)}</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                listTotalGrams.textContent = totalGramsSum.toFixed(2);
+                listTotalMace.textContent = (totalGramsSum / GRAMS_PER_MACE).toFixed(3);
+                listGrandTotal.textContent = formatCurrency(totalAmountSum);
+
+                document.querySelectorAll('.btn-remove-item').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const index = parseInt(e.currentTarget.getAttribute('data-index'), 10);
+                        estimateList.splice(index, 1);
+                        renderEstimateList();
+                        showToast('已移除該估價項目');
+                    });
+                });
+            }
+
+            document.getElementById('btnAddToList').addEventListener('click', () => {
+                const data = calculateGoldPrice();
+                if (data.weight <= 0) {
+                    showToast('請輸入大於 0 的黃金重量再加入！', 'info');
+                    calcWeight.focus();
+                    return;
+                }
+                estimateList.push(data);
+                calcItemNote.value = '';
+                renderEstimateList();
+                showToast(`已加入估價清單（NT$ ${formatCurrency(data.totalPrice)}）`);
+            });
+
+            document.getElementById('btnCopyAllList').addEventListener('click', () => {
+                if (estimateList.length === 0) return;
+                let totalGramsSum = 0;
+                let totalAmountSum = 0;
+
+                const lines = ['【金飾估價清單明細】'];
+                estimateList.forEach((item, idx) => {
+                    const itemGrams = item.weight * unitLabels[item.unitKey].grams;
+                    totalGramsSum += itemGrams;
+                    totalAmountSum += item.totalPrice;
+                    const name = item.note ? item.note : `項目 #${idx + 1}`;
+                    lines.push(`${idx + 1}. ${name}：${item.weight}${item.unitName}｜牌價${item.goldPrice.toLocaleString()}｜工錢${item.craftFee.toLocaleString()} → NT$ ${formatCurrency(item.totalPrice)}`);
+                });
+
+                lines.push('--------------------');
+                lines.push(`總重量：${(totalGramsSum / GRAMS_PER_MACE).toFixed(3)} 錢（${totalGramsSum.toFixed(2)} 公克）`);
+                lines.push(`累計總金額：NT$ ${formatCurrency(totalAmountSum)}`);
+
+                copyToClipboard(lines.join('\n'), '已複製整份估價清單明細！');
+            });
+
+            btnClearList.addEventListener('click', () => {
+                estimateList = [];
+                renderEstimateList();
+                showToast('已清空所有估價項目');
+            });
+
+            // === 8. 初始化頁面 ===
+            updateAllWeightFields(1.5 * GRAMS_PER_MACE, 'init');
+            updatePriceUnitLabels();
+            calculateGoldPrice();
+        })();
+    </script>
+</body>
+</html>
